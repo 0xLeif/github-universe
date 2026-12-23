@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-python-version: "3.12"
+          python-version: "3.12"
 
       - name: Generate public stats page
         env:
