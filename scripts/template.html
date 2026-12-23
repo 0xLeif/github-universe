@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0xLeif · GitHub Universe</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js" charset="utf-8"></script>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--txt:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--acc2:#3fb950;--gold:#e3b341}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;padding:32px 4vw 80px}
+h1{font-size:2.6em;background:linear-gradient(90deg,var(--acc),var(--acc2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:4px}
+.sub{color:var(--dim);margin-bottom:36px}
+h2{font-size:1.35em;margin:44px 0 14px}
+h2 span{color:var(--acc2)}
+.note{background:#1c2128;border-left:3px solid var(--gold);padding:10px 14px;border-radius:8px;color:var(--dim);font-size:.9em;margin:10px 0 18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid #30363d;border-radius:16px;padding:20px}
+.card .num{font-size:1.9em;font-weight:700;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.card .lbl{color:var(--dim);font-size:.85em;margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+@media(max-width:1000px){.grid2,.grid3{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid #30363d;border-radius:16px;padding:18px}
+.panel h3{font-size:1em;color:var(--dim);margin-bottom:10px;font-weight:600}
+.chartbox{position:relative;height:400px}
+table{width:100%;border-collapse:collapse;font-size:.86em}
+th{color:var(--dim);text-align:left;padding:8px 10px;border-bottom:1px solid #30363d;position:sticky;top:0;background:var(--card)}
+td{padding:6px 10px;border-bottom:1px solid #21262d}
+tr:hover td{background:#1c2128}
+.rk{color:var(--acc2);font-weight:700}
+.pl{color:var(--gold);font-weight:600}
+.scroll{max-height:640px;overflow-y:auto;border-radius:12px}
+.foot{margin-top:60px;color:var(--dim);font-size:.8em}
+#glx{height:620px}
+.clockwrap{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap}
+#clock{width:560px;height:560px;max-width:90vw}
+.clocklegend{color:var(--dim);font-size:.9em;max-width:280px}
+.clocklegend b{color:var(--txt)}
+.heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px}
+.heat i{width:13px;height:13px;border-radius:3px;background:#161b22;display:block}
+.heat i[data-l="1"]{background:#0e4429}.heat i[data-l="2"]{background:#006d32}
+.heat i[data-l="3"]{background:#26a641}.heat i[data-l="4"]{background:#39d353}
+.legend{color:var(--dim);font-size:.8em;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>GitHub Universe</h1>
+<div class="sub" id="subline"></div>
+<div class="cards" id="hero"></div>
+
+<h2>🕰️ The Commit Clock — <span>rings = Mon→Sun outward · spokes = 24h local time</span></h2>
+<div class="panel"><div class="clockwrap">
+<canvas id="clock" width="1120" height="1120"></canvas>
+<div class="clocklegend" id="clockFacts"></div>
+</div><div class="legend">Each ring is a weekday (Mon inside → Sun outside); each wedge an hour of the day (America/Denver). Brighter = more commits. Hover a wedge for exact counts.</div></div>
+
+<h2>🌀 Repo Galaxy — <span>x: ⭐ stars · y: days since last push (log) · z: size · color: language</span></h2>
+<div class="note">Fresh repos float up front; the graveyard sinks to the back-bottom. Hover anything for name, stars, last push, size.</div>
+<div class="panel"><div id="glx"></div></div>
+
+<h2>🧬 Languages — <span>bytes of code, own repos vs forks</span></h2>
+<div class="note" id="langNote"></div>
+<div class="grid3">
+<div class="panel"><h3>Own repos — code bytes</h3><div class="chartbox"><canvas id="cOwn"></canvas></div></div>
+<div class="panel"><h3>Primary language — by repo count</h3><div class="chartbox"><canvas id="cDom"></canvas></div></div>
+<div class="panel"><h3>Forks — bytes</h3><div class="chartbox"><canvas id="cFork"></canvas></div></div>
+</div>
+
+<h2>⭐ Stars Earned</h2>
+<div class="grid2">
+<div class="panel"><h3>Top repos by stars</h3><div class="chartbox"><canvas id="cStars"></canvas></div></div>
+<div class="panel" style="display:flex;flex-direction:column;justify-content:center;gap:14px">
+ <div><b id="zeroTxt" style="font-size:1.3em"></b><div style="color:var(--dim)">of original repos have zero stars</div></div>
+ <div><b id="top5Txt" style="font-size:1.3em"></b><div style="color:var(--dim)">of all stars come from the top 5 repos</div></div>
+</div>
+</div>
+
+<h2>🌟 The Stars You Keep — <span id="starredCount"></span></h2>
+<div class="grid2">
+<div class="panel"><h3>Languages of everything starred</h3><div class="chartbox"><canvas id="cStarLang"></canvas></div></div>
+<div class="panel"><h3>Whose repos are starred most?</h3><div class="chartbox"><canvas id="cStarOwn"></canvas></div></div>
+</div>
+<div class="note" id="starNote"></div>
+<div class="panel scroll" style="max-height:420px"><table><thead><tr><th>#</th><th>Repository</th><th>⭐ Stars</th><th>Language</th></tr></thead><tbody id="starTbl"></tbody></table></div>
+
+<h2>🏢 Organizations — <span>public commit counts</span></h2>
+<div class="note">GitHub commit search only sees <b>public</b> default-branch commits, so these are floors, not ceilings.</div>
+<div class="grid2">
+<div class="panel"><h3>Commits by org (public index)</h3><div class="chartbox"><canvas id="cOrg"></canvas></div></div>
+<div class="panel"><h3>Org roster</h3><table><thead><tr><th>Org</th><th>What it is</th><th>Commits</th></tr></thead><tbody id="orgTbl"></tbody></table></div>
+</div>
+
+<h2>🔥 Contribution Heatmap — <span>last year</span></h2>
+<div class="panel"><div class="heat" id="heat"></div><div class="legend" id="heatLegend"></div></div>
+
+<h2>🚧 Activity Mix</h2>
+<div class="grid2">
+<div class="panel"><h3>Recent public event types</h3><div class="chartbox"><canvas id="cEv"></canvas></div></div>
+<div class="panel"><h3>Most commits — repos (sampled)</h3><div class="chartbox"><canvas id="cRepo"></canvas></div></div>
+</div>
+
+<h2>📦 All Public Repositories</h2>
+<div class="panel scroll"><table id="tbl"><thead><tr><th>#</th><th>Repo</th><th>⭐</th><th>🍴</th><th>Language</th><th>MB</th><th>Issues</th><th>Last push</th><th></th></tr></thead><tbody></tbody></table></div>
+
+<div class="foot" id="foot"></div>
+
+<script>
+const D = __DATA__;
+const M = D.meta;
+document.getElementById('subline').textContent =
+  `@${M.user} · on GitHub since ${M.joined} · generated ${M.generated} · public data only`;
+document.getElementById('foot').textContent =
+  `Generated by scripts/generate.py from GitHub public APIs · refreshed weekly by GitHub Action · Chart.js + Plotly + canvas`;
+document.getElementById('starredCount').textContent = D.hero.starred.toLocaleString()+' starred repos';
+
+document.getElementById('hero').innerHTML = [
+ [D.hero.repos,'public repositories ('+D.hero.n_own+' original)'],[D.hero.orgs,'organizations'],
+ ['⭐ '+D.hero.stars,'stars earned'],['🌟 '+D.hero.starred.toLocaleString(),'repos starred'],
+ [(D.hero.contrib1y||0).toLocaleString(),'contributions (1y)'],[(D.hero.commits1y||0).toLocaleString(),'commits (1y)'],
+ [(D.hero.prs1y||0).toLocaleString(),'PRs (1y)'],[D.hero.years+' yrs','on GitHub']
+].map(x=>`<div class="card"><div class="num">${x[0]}</div><div class="lbl">${x[1]}</div></div>`).join('');
+
+Chart.defaults.color='#8b949e'; Chart.defaults.borderColor='#30363d';
+const grad=()=>ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,ctx.chart.width,0);g.addColorStop(0,'#58a6ff');g.addColorStop(1,'#3fb950');return g};
+const hbar=(id,labels,vals,color)=>new Chart(document.getElementById(id),{type:'bar',
+ data:{labels,datasets:[{data:vals,backgroundColor:color||grad(),borderRadius:6}]},
+ options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+const LANGC=['#f05138','#e34c26','#3178c6','#f1e05a','#b07219','#701516','#dea584','#555555','#89e051','#8b949e'];
+
+const swiftOwn = (D.ownLangs.find(g=>g[0]==='Swift')||[0,0])[1];
+const swiftDom = (D.domLangs.find(g=>g[0]==='Swift')||[])[1]||0;
+document.getElementById('langNote').innerHTML =
+  `Own repos are <b>${swiftOwn}% Swift</b> by code bytes, and Swift is the primary language of <b>${swiftDom} of ${D.hero.n_own}</b> repos. Forks carry the older-language tail — read them separately.`;
+
+new Chart(cOwn,{type:'doughnut',data:{labels:D.ownLangs.map(g=>g[0]+' ('+g[1]+'%)'),datasets:[{data:D.ownLangs.map(g=>g[1]),backgroundColor:LANGC}]},
+ options:{maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+hbar('cDom',D.domLangs.map(x=>x[0]),D.domLangs.map(x=>x[1]),'#f05138');
+hbar('cFork',D.forkLangs.map(x=>x[0]+' ('+x[1]+'%)'),D.forkLangs.map(x=>x[1]),'#8b949e');
+hbar('cStars',D.topStars.map(x=>x[0]+'  ('+x[3]+')'),D.topStars.map(x=>x[1]));
+document.getElementById('zeroTxt').textContent = D.hero.zeroStar+' / '+D.hero.n_own;
+document.getElementById('top5Txt').textContent = D.hero.top5Share+'%';
+
+const swiftStar = (D.starLangs.find(g=>g[0]==='Swift')||[0,0])[1];
+const swiftStarPct = Math.round(swiftStar/Math.max(1,D.hero.starred)*100);
+const ownStarred = (D.starOwners.find(o=>o[0]===M.user)||[0,0])[1];
+document.getElementById('starNote').innerHTML =
+  `📌 <b>${swiftStarPct}% of everything starred is Swift.</b> ${ownStarred} of the stars point at own repos. ${D.starActive} starred repos were pushed in 2025-26 — stars are used as a reading tracker.`;
+
+new Chart(cStarLang,{type:'doughnut',data:{labels:D.starLangs.map(g=>g[0]+' — '+g[1]),datasets:[{data:D.starLangs.map(g=>g[1]),backgroundColor:LANGC}]},
+ options:{maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+hbar('cStarOwn',D.starOwners.map(x=>x[0]),D.starOwners.map(x=>x[1]),'#e3b341');
+document.getElementById('starTbl').innerHTML = D.starTop.map((r,i)=>`<tr><td class="rk">${i+1}</td><td>${r[0]}</td><td class="pl">${r[1].toLocaleString()}</td><td>${r[2]}</td></tr>`).join('');
+
+hbar('cOrg',D.orgs.filter(o=>o.commits!=null).map(o=>o.org),D.orgs.filter(o=>o.commits!=null).map(o=>o.commits),'#3fb950');
+document.getElementById('orgTbl').innerHTML = D.orgs.map(o=>`<tr><td class="rk">${o.org}</td><td style="color:var(--dim)">${o.desc||'—'}</td><td class="pl">${o.commits==null?'n/a':o.commits.toLocaleString()}</td></tr>`).join('');
+
+hbar('cEv',D.events.map(x=>x[0].replace('Event','')),D.events.map(x=>x[1]));
+hbar('cRepo',D.topCommitRepos.map(x=>x[0].split('/')[1]),D.topCommitRepos.map(x=>x[1]));
+
+const tb=document.querySelector('#tbl tbody');
+tb.innerHTML=D.table.map((r,i)=>`<tr><td class="rk">${i+1}</td><td>${r[0]}</td><td class="pl">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td style="color:var(--dim)">${r[6]}</td><td>${r[7]}</td></tr>`).join('');
+
+const heat=document.getElementById('heat');
+if(D.heat && D.heat.length){
+  let maxC=0; D.heat.forEach(w=>w.forEach(d=>{if(d.c>maxC)maxC=d.c}));
+  let html='';
+  D.heat.forEach(w=>w.forEach(d=>{
+    const l=d.c===0?0:d.c<=2?1:d.c<=5?2:d.c<=10?3:4;
+    html+=`<i data-l="${l}" title="${d.d}: ${d.c} contributions"></i>`;}));
+  heat.innerHTML=html;
+  document.getElementById('heatLegend').textContent = (D.hero.contrib1y||0).toLocaleString()+' contributions in the last year · max/day: '+maxC;
+} else { document.getElementById('heatLegend').textContent='heatmap unavailable in this snapshot'; }
+
+// ===== COMMIT CLOCK =====
+const cv=document.getElementById('clock'), cx=cv.getContext('2d');
+const W=cv.width, H=cv.height, cx0=W/2, cy0=H/2;
+const R0=W*0.10, R1=W*0.46;
+const ringW=(R1-R0)/7;
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+let maxCell=0; D.clock.forEach(r=>r.forEach(c=>{if(c>maxCell)maxCell=c}));
+function hex2rgb(h){return [1,3,5].map(j=>parseInt(h.substr(j,2),16))}
+function heatColor(t){
+  if(t<=0) return '#161b22';
+  const stops=[[0,'#0e4429'],[0.33,'#006d32'],[0.66,'#26a641'],[1,'#39d353']];
+  for(let i=1;i<stops.length;i++){ if(t<=stops[i][0]){
+    const [t0,c0]=stops[i-1],[t1,c1]=stops[i];
+    const f=(t-t0)/(t1-t0);
+    const a=hex2rgb(c0),b=hex2rgb(c1);
+    return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*f)).join(',')})`;} }
+  return '#39d353';
+}
+cx.fillStyle='#8b949e'; cx.font=`${W*0.026}px -apple-system`; cx.textAlign='center'; cx.textBaseline='middle';
+for(let h=0;h<24;h++){
+  const a=(h/24)*2*Math.PI - Math.PI/2;
+  cx.fillText(h, cx0+Math.cos(a)*(R1+W*0.045), cy0+Math.sin(a)*(R1+W*0.045));
+}
+DAYS.forEach((d,i)=>{ cx.fillText(d, cx0, cy0-(R0+ringW*(i+0.5))+W*0.012); });
+for(let day=0;day<7;day++){
+  for(let h=0;h<24;h++){
+    const a0=(h/24)*2*Math.PI - Math.PI/2 + 0.008;
+    const a1=((h+1)/24)*2*Math.PI - Math.PI/2 - 0.008;
+    const rIn=R0+ringW*day+1.5, rOut=R0+ringW*(day+1)-1.5;
+    const c=D.clock[day][h];
+    cx.beginPath();
+    cx.arc(cx0,cy0,rOut,a0,a1); cx.arc(cx0,cy0,rIn,a1,a0,true); cx.closePath();
+    cx.fillStyle=heatColor(maxCell? c/maxCell : 0);
+    cx.fill();
+  }
+}
+cx.beginPath(); cx.arc(cx0,cy0,R0-6,0,2*Math.PI); cx.fillStyle='#161b22'; cx.fill();
+cx.strokeStyle='#30363d'; cx.stroke();
+cx.fillStyle='#e6edf3'; cx.font=`bold ${W*0.05}px -apple-system`;
+cx.fillText(D.clockTotal, cx0, cy0-W*0.015);
+cx.fillStyle='#8b949e'; cx.font=`${W*0.022}px -apple-system`;
+cx.fillText('commits sampled', cx0, cy0+W*0.03);
+const tip=document.createElement('div');
+tip.style.cssText='position:fixed;pointer-events:none;background:#1c2128;border:1px solid #30363d;border-radius:8px;padding:6px 10px;font-size:13px;color:#e6edf3;display:none;z-index:9';
+document.body.appendChild(tip);
+cv.addEventListener('mousemove',e=>{
+  const rect=cv.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*(W/rect.width)-cx0, y=(e.clientY-rect.top)*(H/rect.height)-cy0;
+  const r=Math.hypot(x,y); let a=Math.atan2(y,x)+Math.PI/2; if(a<0)a+=2*Math.PI;
+  const h=Math.floor(a/(2*Math.PI)*24)%24;
+  const day=Math.floor((r-R0)/ringW);
+  if(r>=R0&&r<=R1&&day>=0&&day<7){
+    const c=D.clock[day][h];
+    tip.style.display='block';
+    tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY+14)+'px';
+    tip.innerHTML=`<b>${DAYS[day]} ${h}:00–${h+1}:00</b><br>${c} commit${c===1?'':'s'}`;
+  } else tip.style.display='none';
+});
+{
+  let best={c:-1}, night=0, morning=0, dayp=0, wknd=0, wk=0;
+  D.clock.forEach((row,day)=>row.forEach((c,h)=>{
+    if(c>best.c)best={c,day,h};
+    if(h<6)night+=c; else if(h<12)morning+=c; else if(h<18)dayp+=c; else dayp+=c;
+    if(day>=5)wknd+=c; else wk+=c;
+  }));
+  document.getElementById('clockFacts').innerHTML=`
+   <b>Peak wedge:</b> ${DAYS[best.day]} ${best.h}:00 — ${best.c} commits<br><br>
+   <b>By part of day:</b><br>🌙 night (0-6): ${night}<br>🌅 morning (6-12): ${morning}<br>☀️ afternoon+ (12-24): ${dayp}<br><br>
+   <b>Weekday vs weekend:</b> ${wk} vs ${wknd}<br><br>
+   <b>Active wedges:</b> ${D.clock.flat().filter(c=>c>0).length} of 168.`;
+}
+
+// ===== GALAXY =====
+const dark={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#8b949e'}};
+const langColors={'Swift':'#f05138','Objective-C':'#438eff','Ruby':'#701516','Java':'#b07219','HTML':'#e34c26','Rust':'#dea584','MDX':'#f1e05a','TypeScript':'#3178c6','Kotlin':'#A97BFF','Dart':'#00B4AB','Python':'#3572A5','Shell':'#89e051','C':'#555555','C++':'#f34b7d','Go':'#00ADD8','JavaScript':'#f1e05a','Scala':'#c22d40','None':'#484f58'};
+const lg=D.galaxy.map(g=>langColors[g.l]||'#8b949e');
+Plotly.newPlot('glx',[{type:'scatter3d',mode:'markers',
+ x:D.galaxy.map(g=>Math.max(g.s,0.3)),
+ y:D.galaxy.map(g=>Math.max(1,g.age)),
+ z:D.galaxy.map(g=>g.mb),
+ text:D.galaxy.map(g=>`<b>${g.n}</b> [${g.l}]<br>⭐${g.s} · last push ${g.age}d ago · ${g.mb} MB<br>${g.d||''}`),
+ marker:{size:5,color:lg,opacity:.85,line:{width:0}},hoverinfo:'text'}],
+ {...dark,scene:{
+   xaxis:{title:'⭐ stars',type:'log'},
+   yaxis:{title:'days since last push (log)',type:'log'},
+   zaxis:{title:'size (MB)'},bgcolor:'rgba(0,0,0,0)'},
+ margin:{l:0,r:0,t:30,b:0}}, {responsive:true});
+</script>
+</body>
+</html>
