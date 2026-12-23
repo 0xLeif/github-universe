@@ -28,7 +28,7 @@ USER = "0xLeif"
 API = "https://api.github.com"
 # Orgs deliberately omitted from the public page (work / no-public-presence).
 ORG_BLOCKLIST = {"Nike-Inc", "Xccessible"}
-COMMIT_SAMPLE_MONTHS = 12
+COMMIT_SAMPLE_MONTHS = 24
 COMMIT_SAMPLE_REPOS = 60
 COMMIT_SAMPLE_MAX_PAGES = 3
 
@@ -135,8 +135,10 @@ def fetch_events():
 
 def fetch_commits(repos):
     """Timestamps only. Messages are discarded immediately, never stored."""
-    since = datetime.now(timezone.utc)
-    since = since.replace(month=max(1, since.month - COMMIT_SAMPLE_MONTHS))
+    now = datetime.now(timezone.utc)
+    total_m = now.year * 12 + (now.month - 1) - COMMIT_SAMPLE_MONTHS
+    y, m = divmod(total_m, 12)
+    since = now.replace(year=y, month=m + 1)
     since_s = since.strftime("%Y-%m-%dT00:00:00Z")
     recent = [r for r in repos if not r["fork"] and r["pushed"] >= since_s[:10]]
     recent.sort(key=lambda r: r["pushed"], reverse=True)
@@ -168,9 +170,9 @@ def fetch_commits(repos):
 def fetch_orgs():
     # Prefer the authenticated endpoint (sees private-membership orgs like CorvidLabs),
     # but only when the token actually belongs to the profile user — in CI the
-    # GITHUB_TOKEN is an installation token, so fall back to the public list.
+    # GITHUB_TOKEN is an installation token, so /user 404s and we fall back.
     orgs = None
-    me = api(f"/users/{USER}")
+    me = api("/user")
     if TOK and isinstance(me, dict) and me.get("login") == USER:
         orgs = api(f"/user/orgs?per_page=100")
     if not isinstance(orgs, list):
@@ -227,7 +229,13 @@ def build_data(prev):
     langs = fetch_languages(names) or prev.get("langs") or {}
     events = fetch_events() or prev.get("events")
     commits = fetch_commits(repos) or prev.get("commits") or {}
-    orgs = fetch_orgs() or prev.get("orgs") or []
+    # Merge orgs with the previous snapshot: a CI run with an installation token
+    # only sees public-membership orgs; never let that erase known orgs.
+    fresh_orgs = fetch_orgs() or []
+    merged = {o["org"]: o for o in (prev.get("orgs") or [])}
+    for o in fresh_orgs:
+        merged[o["org"]] = o
+    orgs = sorted(merged.values(), key=lambda o: -(o["commits"] or 0))
     starred = fetch_starred() or prev.get("starred") or []
     contrib = fetch_contributions() or prev.get("contrib")
 
